@@ -1,3 +1,10 @@
+const {
+    PSError,
+    PSObject,
+    PSScanner,
+    PostScriptVM
+} = require('./PostScriptCore-v3.js');
+
 /**
  * ============================================================================
  * PostScript Graphics Engine (GState, CTM, Path, BaseGraphicsDevice, NullDevice)
@@ -671,6 +678,7 @@ class NullGraphicsDevice extends BaseGraphicsDevice {
             windingRule,
             rgb: { ...gstate.rgb },
             segmentCount: path.segments.length,
+			path,
             sourceLoc
         });
     }
@@ -680,6 +688,7 @@ class NullGraphicsDevice extends BaseGraphicsDevice {
             rgb: { ...gstate.rgb },
             lineWidth: gstate.lineWidth,
             segmentCount: path.segments.length,
+			path,
             sourceLoc
         });
     }
@@ -738,16 +747,16 @@ function installGraphicsOperators(vm, device) {
 
     // --- Управление состоянием ---
     vm.defineOperator('gsave', function () {
-        device.gsave(this.currentToken ? this.currentToken.sourceLoc : null);
+        device.gsave(this.getSourceLoc());
     });
     vm.defineOperator('grestore', function () {
-        device.grestore(this.currentToken ? this.currentToken.sourceLoc : null);
+        device.grestore(this.getSourceLoc());
     });
     vm.defineOperator('grestoreall', function () {
-        device.grestoreall(this.currentToken ? this.currentToken.sourceLoc : null);
+        device.grestoreall(this.getSourceLoc());
     });
     vm.defineOperator('initgraphics', function () {
-        device.initgraphics(this.currentToken ? this.currentToken.sourceLoc : null);
+        device.initgraphics(this.getSourceLoc());
     });
 
     // --- Матрицы и CTM ---
@@ -876,22 +885,22 @@ function installGraphicsOperators(vm, device) {
     vm.defineOperator('moveto', function () {
         const y = this.popType('number', 'moveto').value;
         const x = this.popType('number', 'moveto').value;
-        device.moveto(x, y, this.currentToken ? this.currentToken.sourceLoc : null);
+        device.moveto(x, y, this.getSourceLoc());
     });
     vm.defineOperator('rmoveto', function () {
         const dy = this.popType('number', 'rmoveto').value;
         const dx = this.popType('number', 'rmoveto').value;
-        device.rmoveto(dx, dy, this.currentToken ? this.currentToken.sourceLoc : null);
+        device.rmoveto(dx, dy, this.getSourceLoc());
     });
     vm.defineOperator('lineto', function () {
         const y = this.popType('number', 'lineto').value;
         const x = this.popType('number', 'lineto').value;
-        device.lineto(x, y, this.currentToken ? this.currentToken.sourceLoc : null);
+        device.lineto(x, y, this.getSourceLoc());
     });
     vm.defineOperator('rlineto', function () {
         const dy = this.popType('number', 'rlineto').value;
         const dx = this.popType('number', 'rlineto').value;
-        device.rlineto(dx, dy, this.currentToken ? this.currentToken.sourceLoc : null);
+        device.rlineto(dx, dy, this.getSourceLoc());
     });
     vm.defineOperator('curveto', function () {
         const y3 = this.popType('number', 'curveto').value;
@@ -900,7 +909,7 @@ function installGraphicsOperators(vm, device) {
         const x2 = this.popType('number', 'curveto').value;
         const y1 = this.popType('number', 'curveto').value;
         const x1 = this.popType('number', 'curveto').value;
-        device.curveto(x1, y1, x2, y2, x3, y3, this.currentToken ? this.currentToken.sourceLoc : null);
+        device.curveto(x1, y1, x2, y2, x3, y3, this.getSourceLoc());
     });
     vm.defineOperator('rcurveto', function () {
         const dy3 = this.popType('number', 'rcurveto').value;
@@ -909,7 +918,7 @@ function installGraphicsOperators(vm, device) {
         const dx2 = this.popType('number', 'rcurveto').value;
         const dy1 = this.popType('number', 'rcurveto').value;
         const dx1 = this.popType('number', 'rcurveto').value;
-        device.rcurveto(dx1, dy1, dx2, dy2, dx3, dy3, this.currentToken ? this.currentToken.sourceLoc : null);
+        device.rcurveto(dx1, dy1, dx2, dy2, dx3, dy3, this.getSourceLoc());
     });
     vm.defineOperator('arc', function () {
         const ang2 = this.popType('number', 'arc').value;
@@ -917,7 +926,7 @@ function installGraphicsOperators(vm, device) {
         const r = this.popType('number', 'arc').value;
         const y = this.popType('number', 'arc').value;
         const x = this.popType('number', 'arc').value;
-        device.arc(x, y, r, ang1, ang2, false, this.currentToken ? this.currentToken.sourceLoc : null);
+        device.arc(x, y, r, ang1, ang2, false, this.getSourceLoc());
     });
     vm.defineOperator('arcn', function () {
         const ang2 = this.popType('number', 'arcn').value;
@@ -925,13 +934,13 @@ function installGraphicsOperators(vm, device) {
         const r = this.popType('number', 'arcn').value;
         const y = this.popType('number', 'arcn').value;
         const x = this.popType('number', 'arcn').value;
-        device.arc(x, y, r, ang1, ang2, true, this.currentToken ? this.currentToken.sourceLoc : null);
+        device.arc(x, y, r, ang1, ang2, true, this.getSourceLoc());
     });
     vm.defineOperator('closepath', function () {
-        device.closepath(this.currentToken ? this.currentToken.sourceLoc : null);
+        device.closepath(this.getSourceLoc());
     });
     vm.defineOperator('clippath', function () {
-        device.clippath(this.currentToken ? this.currentToken.sourceLoc : null);
+        device.clippath(this.getSourceLoc());
     });
     vm.defineOperator('pathbbox', function () {
         const box = device.pathbbox();
@@ -1014,39 +1023,39 @@ function installGraphicsOperators(vm, device) {
 
     // --- Отрисовка и отсечение ---
     vm.defineOperator('fill', function () {
-        device.fill(this.currentToken ? this.currentToken.sourceLoc : null);
+        device.fill(this.getSourceLoc());
     });
     vm.defineOperator('eofill', function () {
-        device.eofill(this.currentToken ? this.currentToken.sourceLoc : null);
+        device.eofill(this.getSourceLoc());
     });
     vm.defineOperator('stroke', function () {
-        device.stroke(this.currentToken ? this.currentToken.sourceLoc : null);
+        device.stroke(this.getSourceLoc());
     });
     vm.defineOperator('clip', function () {
-        device.clip(this.currentToken ? this.currentToken.sourceLoc : null);
+        device.clip(this.getSourceLoc());
     });
     vm.defineOperator('eoclip', function () {
-        device.eoclip(this.currentToken ? this.currentToken.sourceLoc : null);
+        device.eoclip(this.getSourceLoc());
     });
     vm.defineOperator('rectfill', function () {
         const h = this.popType('number', 'rectfill').value;
         const w = this.popType('number', 'rectfill').value;
         const y = this.popType('number', 'rectfill').value;
         const x = this.popType('number', 'rectfill').value;
-        device.rectfill(x, y, w, h, this.currentToken ? this.currentToken.sourceLoc : null);
+        device.rectfill(x, y, w, h, this.getSourceLoc());
     });
     vm.defineOperator('rectstroke', function () {
         const h = this.popType('number', 'rectstroke').value;
         const w = this.popType('number', 'rectstroke').value;
         const y = this.popType('number', 'rectstroke').value;
         const x = this.popType('number', 'rectstroke').value;
-        device.rectstroke(x, y, w, h, this.currentToken ? this.currentToken.sourceLoc : null);
+        device.rectstroke(x, y, w, h, this.getSourceLoc());
     });
     vm.defineOperator('showpage', function () {
-        device.showpage(this.currentToken ? this.currentToken.sourceLoc : null);
+        device.showpage(this.getSourceLoc());
     });
     vm.defineOperator('erasepage', function () {
-        device.erasepage(this.currentToken ? this.currentToken.sourceLoc : null);
+        device.erasepage(this.getSourceLoc());
     });
 }
 

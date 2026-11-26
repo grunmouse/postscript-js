@@ -39,12 +39,25 @@ class PSObject {
      * @param {boolean} executable
      * @param {Object|null} sourceLoc - { sourceId, start: { offset, line, column }, end: { offset, line, column }, raw } или null для вычисленных значений
      */
-    constructor(type, value, executable = false, sourceLoc = null) {
+    constructor(type, value, executable = false, sourceLoc = null, callLoc = null) {
         this.type = type;
         this.value = value;
         this.executable = executable;
         this.sourceLoc = sourceLoc;
+        this.callLoc = callLoc;
     }
+	
+    /**
+     * Создает копию объекта (с сохранением или заменой флага исполняемости / координат)
+     */
+    cloneWith(attrubutes) {
+		attrubutes = attrubutes ?? {};
+		const executable = attrubutes.executable ?? this.executable;
+		const sourceLoc = attrubutes.sourceLoc ?? this.sourceLoc;
+		const callLoc = attrubutes.callLoc ?? this.callLoc;
+        return new PSObject(this.type, this.value, executable, sourceLoc, callLoc);
+    }
+	
 }
 
 /**
@@ -421,6 +434,7 @@ class PostScriptVM {
         this._registerCoreOperators();
     }
 
+
     // --- Управление источниками кода ---
 
     /**
@@ -444,6 +458,20 @@ class PostScriptVM {
         if (typeof src !== 'string') return null;
         return src.slice(sourceLoc.start.offset, sourceLoc.end.offset);
     }
+	
+	// --- Вспомогательные методы для стека выполнения
+	getSourceLoc(){
+		let last = this.execStack.findLast((obj)=>(obj.sourceLoc));
+		
+		return last ? last.sourceLoc : null;
+	}
+	
+	stackTrace(){
+		let locks = this.execStack.filter((obj)=>(obj.sourceLoc));
+		locks.reverse();
+		return locks;
+	}
+
 
     // --- Вспомогательные методы стека и словарей ---
 
@@ -478,7 +506,8 @@ class PostScriptVM {
         for (let i = this.dictStack.length - 1; i >= 0; i--) {
             const dict = this.dictStack[i].value;
             if (dict.has(key)) {
-                return { value: dict.get(key), dictObj: this.dictStack[i] };
+				let value = dict.get(key);
+                return { value: value, dictObj: this.dictStack[i] };
             }
         }
         return null;
